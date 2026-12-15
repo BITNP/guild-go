@@ -47,7 +47,7 @@ func TestDescriptionProgress(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	comment, err := f.comments.Create(ctx, f.bob, root.ID, "确认新需求", nil)
+	comment, err := f.comments.Create(ctx, f.bob, root.ID, comments.CreateRequest{Body: "确认新需求"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -168,7 +168,7 @@ func TestProgressPagination(t *testing.T) {
 		t.Fatal(err)
 	}
 	for i := range 5 {
-		if _, err := f.comments.Create(ctx, f.admin, root.ID, fmt.Sprintf("comment %d", i), nil); err != nil {
+		if _, err := f.comments.Create(ctx, f.admin, root.ID, comments.CreateRequest{Body: fmt.Sprintf("comment %d", i)}); err != nil {
 			t.Fatal(err)
 		}
 	}

@@ -44,11 +44,18 @@ export interface Attachment {
   sizeBytes: number;
 }
 
+export interface CommentMention {
+  subject: string;
+  start: number;
+  end: number;
+}
+
 export interface Comment {
   id: number;
   nodeId: number;
   author: UserSummary;
   body: string;
+  mentions: CommentMention[];
   createdAt: string;
   attachments: Attachment[];
   reactions: Reaction[];
@@ -377,12 +384,16 @@ export const saveNodeMembers = (
 
 export const createComment = (
   nodeId: number,
-  body: string,
-  attachmentIds: number[],
+  input: {
+    body: string;
+    attachmentIds: number[];
+    mentions: CommentMention[];
+    notifyQQ: boolean;
+  },
 ): Promise<Comment> =>
   apiFetch<Comment>(`/api/nodes/${nodeId}/comments`, {
     method: "POST",
-    body: JSON.stringify({ body, attachmentIds }),
+    body: JSON.stringify(input),
   });
 
 export function fetchProgress(

@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"git.bitnp.net/BITNP/guild-go/internal/auth"
+	"git.bitnp.net/BITNP/guild-go/internal/comments"
 	"git.bitnp.net/BITNP/guild-go/internal/nodes"
 )
 
@@ -43,7 +44,7 @@ func TestRecentActivityFromExistingData(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	comment, err := f.comments.Create(ctx, f.alice, root.ID, "最新进展", nil)
+	comment, err := f.comments.Create(ctx, f.alice, root.ID, comments.CreateRequest{Body: "最新进展"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -102,14 +103,14 @@ func TestRelatedActivityBeforeLimit(t *testing.T) {
 	}
 	unrelated := create(&memberRoot.ID, "Sibling without membership", "carol")
 	// Own actions remain relevant after the actor's membership has been removed.
-	if _, err := f.comments.Create(ctx, f.alice, memberChild.ID, "我发布的进展", nil); err != nil {
+	if _, err := f.comments.Create(ctx, f.alice, memberChild.ID, comments.CreateRequest{Body: "我发布的进展"}); err != nil {
 		t.Fatal(err)
 	}
 	former := create(nil, "Former membership", "bob")
 	if _, err := f.nodes.ReplaceMembers(ctx, f.admin, former.ID, nodes.MembersRequest{Leaders: []string{"bob"}, Members: []string{"alice"}}); err != nil {
 		t.Fatal(err)
 	}
-	own, err := f.comments.Create(ctx, f.alice, former.ID, "旧节点上的本人操作", nil)
+	own, err := f.comments.Create(ctx, f.alice, former.ID, comments.CreateRequest{Body: "旧节点上的本人操作"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -117,7 +118,7 @@ func TestRelatedActivityBeforeLimit(t *testing.T) {
 		t.Fatal(err)
 	}
 	for i := 0; i < 55; i++ {
-		if _, err := f.comments.Create(ctx, f.carol, unrelated.ID, fmt.Sprintf("无关评论 %d", i), nil); err != nil {
+		if _, err := f.comments.Create(ctx, f.carol, unrelated.ID, comments.CreateRequest{Body: fmt.Sprintf("无关评论 %d", i)}); err != nil {
 			t.Fatal(err)
 		}
 	}

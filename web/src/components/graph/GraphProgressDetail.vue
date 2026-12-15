@@ -2,6 +2,7 @@
 import { FileText, MessageSquare, Trash2, X } from "@lucide/vue";
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 
+import CommentBody from "@/components/CommentBody.vue";
 import ConfirmAction from "@/components/ConfirmAction.vue";
 import DescriptionDiff from "@/components/DescriptionDiff.vue";
 import ImageGallery from "@/components/ImageGallery.vue";
@@ -12,7 +13,6 @@ import { deleteComment } from "@/lib/api";
 import {
   errorMessage,
   formatDateTime,
-  linkify,
   reactionEmoji,
   reactionKeys,
 } from "@/lib/utils";
@@ -45,7 +45,6 @@ const author = computed(() => comment.value?.author ?? change.value?.author);
 const createdAt = computed(
   () => comment.value?.createdAt ?? change.value?.createdAt ?? "",
 );
-const commentSegments = computed(() => linkify(comment.value?.body ?? ""));
 const changeAction = computed(() => {
   if (!change.value) {
     return "";
@@ -150,17 +149,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
       <div class="progress-detail-body">
         <template v-if="comment">
           <p v-if="comment.body.trim()">
-            <template v-for="(segment, index) in commentSegments" :key="index">
-              <a
-                v-if="segment.type === 'link'"
-                :href="segment.href"
-                rel="noopener noreferrer"
-                target="_blank"
-              >
-                {{ segment.value }}
-              </a>
-              <template v-else>{{ segment.value }}</template>
-            </template>
+            <CommentBody :body="comment.body" :mentions="comment.mentions" />
           </p>
           <p
             v-else-if="comment.attachments.length === 0"
@@ -403,7 +392,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
   white-space: pre-wrap;
 }
 
-.progress-detail-body a {
+.progress-detail-body :deep(a) {
   color: var(--graph-content-link-color);
   text-decoration: underline;
   text-underline-offset: 3px;

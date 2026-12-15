@@ -143,6 +143,7 @@ func (s *Server) Handler() http.Handler {
 	s.handleInternal(mux, "DELETE /api/internal/nodes/{id}", s.deleteNode)
 	s.handleInternal(mux, "PUT /api/internal/nodes/{id}/members", s.replaceMembersInternal)
 	s.handleInternal(mux, "GET /api/internal/nodes/{id}/progress", s.listProgress)
+	s.handleInternal(mux, "GET /api/internal/nodes/{id}/comments/{commentId}/mention", s.commentMentionContext)
 	s.handleInternal(mux, "POST /api/internal/nodes/{id}/comments", s.createComment)
 
 	mux.Handle("GET /api/internal/events", s.internalServiceAuth(http.HandlerFunc(s.listEventsInternal)))

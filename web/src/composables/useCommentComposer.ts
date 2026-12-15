@@ -1,14 +1,17 @@
 import type { MaybeRefOrGetter } from "vue";
 import { computed, onBeforeUnmount, ref, toValue, watch } from "vue";
 
+import { useAuth } from "@/composables/useAuth";
 import {
   filesFromClipboard,
   filesFromDataTransfer,
   hasFileDrag,
   useCommentImageDrafts,
 } from "@/composables/useCommentImageDrafts";
+import { useCommentMentions } from "@/composables/useCommentMentions";
 import type { Comment } from "@/lib/api";
 import { createComment } from "@/lib/api";
+import { serializeMentions } from "@/lib/mentions";
 import { errorMessage } from "@/lib/utils";
 
 interface CommentComposerOptions {
@@ -24,7 +27,13 @@ export function useCommentComposer(
   const body = ref("");
   const submitting = ref(false);
   const error = ref<string | null>(null);
+  const notificationRegistered = ref(false);
   const dragging = ref(false);
+  const mention = useCommentMentions(nodeId, body);
+  const { user } = useAuth();
+  const canNotify = computed(() =>
+    mention.mentions.value.some((item) => item.subject !== user.value?.subject),
+  );
   const { images, pending, addFiles, retry, remove, clear, dispose } =
     useCommentImageDrafts(nodeId);
   const canSubmit = computed(
@@ -108,6 +117,7 @@ export function useCommentComposer(
       return;
     }
     error.value = null;
+    notificationRegistered.value = false;
     if (!body.value.trim() && images.value.length === 0) {
       error.value = options.emptyMessage;
 
@@ -118,13 +128,17 @@ export function useCommentComposer(
       const attachmentIds = images.value.flatMap((image) =>
         image.status.state === "uploaded" ? [image.status.id] : [],
       );
-      const comment = await createComment(
-        toValue(nodeId),
-        body.value,
+      const notifyQQ = canNotify.value && mention.notifyQQ.value;
+      const comment = await createComment(toValue(nodeId), {
+        body: body.value,
         attachmentIds,
-      );
+        mentions: serializeMentions(body.value, mention.mentions.value),
+        notifyQQ,
+      });
       body.value = "";
+      mention.clear();
       clear(false);
+      notificationRegistered.value = notifyQQ;
       options.onCreated(comment);
     } catch (err) {
       error.value = errorMessage(err, options.submitErrorFallback);
@@ -137,12 +151,23 @@ export function useCommentComposer(
     if (error.value && body.value.trim()) {
       error.value = null;
     }
+    if (body.value) {
+      notificationRegistered.value = false;
+    }
+  });
+  watch(canNotify, (enabled) => {
+    if (!enabled) {
+      mention.notifyQQ.value = false;
+    }
   });
 
   onBeforeUnmount(() => dispose(!submitting.value));
 
   return {
     body,
+    mention,
+    canNotify,
+    notificationRegistered,
     submitting,
     error,
     dragging,

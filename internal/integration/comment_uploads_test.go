@@ -160,14 +160,14 @@ func TestIndependentCommentUploads(t *testing.T) {
 	if len(f.store.Keys()) != 2 {
 		t.Fatal("retry should add only the failed image")
 	}
-	if _, err := f.comments.Create(ctx, f.bob, root.ID, "stolen", []int64{first}); apperr.From(err).Status != 400 {
+	if _, err := f.comments.Create(ctx, f.bob, root.ID, comments.CreateRequest{Body: "stolen", AttachmentIDs: []int64{first}}); apperr.From(err).Status != 400 {
 		t.Fatalf("another user's upload was accepted: %v", err)
 	}
-	if _, err := f.comments.Create(ctx, f.alice, other.ID, "wrong node", []int64{first}); apperr.From(err).Status != 400 {
+	if _, err := f.comments.Create(ctx, f.alice, other.ID, comments.CreateRequest{Body: "wrong node", AttachmentIDs: []int64{first}}); apperr.From(err).Status != 400 {
 		t.Fatalf("another node's upload was accepted: %v", err)
 	}
 	for _, ids := range [][]int64{{first, first}, {first, 99999}, {first, second, first, second, first}} {
-		if _, err := f.comments.Create(ctx, f.alice, root.ID, "invalid", ids); apperr.From(err).Status != 400 {
+		if _, err := f.comments.Create(ctx, f.alice, root.ID, comments.CreateRequest{Body: "invalid", AttachmentIDs: ids}); apperr.From(err).Status != 400 {
 			t.Fatalf("invalid attachments %v: %v", ids, err)
 		}
 	}
@@ -175,7 +175,7 @@ func TestIndependentCommentUploads(t *testing.T) {
 	if err != nil || len(list.Items) != 0 {
 		t.Fatalf("uploads and failed publication must not create comments: %+v, %v", list, err)
 	}
-	comment, err := f.comments.Create(ctx, f.alice, root.ID, "", []int64{second, first})
+	comment, err := f.comments.Create(ctx, f.alice, root.ID, comments.CreateRequest{AttachmentIDs: []int64{second, first}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -185,7 +185,7 @@ func TestIndependentCommentUploads(t *testing.T) {
 	if len(f.store.Keys()) != 2 {
 		t.Fatal("publication must reuse the existing objects")
 	}
-	if _, err := f.comments.Create(ctx, f.alice, root.ID, "reuse", []int64{first}); apperr.From(err).Status != 400 {
+	if _, err := f.comments.Create(ctx, f.alice, root.ID, comments.CreateRequest{Body: "reuse", AttachmentIDs: []int64{first}}); apperr.From(err).Status != 400 {
 		t.Fatalf("published image was reused: %v", err)
 	}
 	if err := f.comments.DeleteUpload(ctx, f.alice, first); apperr.From(err).Status != 404 {
@@ -212,7 +212,7 @@ func TestIndependentCommentUploads(t *testing.T) {
 	if _, err := f.pool.Exec(ctx, `UPDATE comment_attachments SET created_at=now()-interval '25 hours'`); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.comments.Create(ctx, f.alice, root.ID, "expired", []int64{expired}); apperr.From(err).Status != 400 {
+	if _, err := f.comments.Create(ctx, f.alice, root.ID, comments.CreateRequest{Body: "expired", AttachmentIDs: []int64{expired}}); apperr.From(err).Status != 400 {
 		t.Fatalf("expired image was accepted: %v", err)
 	}
 	cleanupCtx, stopCleanup := context.WithCancel(ctx)

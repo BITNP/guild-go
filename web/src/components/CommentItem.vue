@@ -1,21 +1,20 @@
 <script setup lang="ts">
 import { Trash2 } from "@lucide/vue";
 import { NButton, NListItem, NText } from "naive-ui";
-import { computed } from "vue";
 
+import CommentBody from "@/components/CommentBody.vue";
 import CommentReactions from "@/components/CommentReactions.vue";
 import ImageGallery from "@/components/ImageGallery.vue";
 import PreviewImage from "@/components/PreviewImage.vue";
 import UserIdentity from "@/components/UserIdentity.vue";
 import type { Comment } from "@/lib/api";
-import { formatDateTime, linkify, timeAgo } from "@/lib/utils";
+import { formatDateTime, timeAgo } from "@/lib/utils";
 
 const emit = defineEmits<{
   delete: [comment: Comment];
   reaction: [comment: Comment, emoji: string];
 }>();
-const props = defineProps<{ comment: Comment; busy: boolean }>();
-const segments = computed(() => linkify(props.comment.body));
+defineProps<{ comment: Comment; busy: boolean }>();
 </script>
 
 <template>
@@ -46,17 +45,7 @@ const segments = computed(() => linkify(props.comment.body));
       </div>
       <div class="comment-content">
         <div v-if="comment.body" class="comment-body">
-          <template v-for="(segment, index) in segments" :key="index">
-            <a
-              v-if="segment.type === 'link'"
-              :href="segment.href"
-              rel="noopener noreferrer"
-              target="_blank"
-            >
-              {{ segment.value }}
-            </a>
-            <span v-else>{{ segment.value }}</span>
-          </template>
+          <CommentBody :body="comment.body" :mentions="comment.mentions" />
         </div>
         <ImageGallery v-if="comment.attachments.length > 0">
           <div class="comment-images">
@@ -126,7 +115,7 @@ const segments = computed(() => linkify(props.comment.body));
   overflow-wrap: anywhere;
   line-height: 1.8;
 }
-.comment-body a {
+.comment-body :deep(a) {
   color: var(--guild-primary);
   text-decoration: underline;
   text-underline-offset: 3px;

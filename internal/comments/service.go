@@ -56,21 +56,31 @@ func (s *Service) requireCommenter(ctx context.Context, session auth.Session, no
 }
 
 // Create publishes a comment using previously uploaded images.
-func (s *Service) Create(ctx context.Context, session auth.Session, nodeID int64, body string, attachmentIDs []int64) (Comment, error) {
+func (s *Service) Create(ctx context.Context, session auth.Session, nodeID int64, request CreateRequest) (Comment, error) {
 	if err := s.requireCommenter(ctx, session, nodeID); err != nil {
 		return Comment{}, err
 	}
-	body = strings.TrimSpace(body)
+	body := strings.TrimSpace(request.Body)
 	if utf8.RuneCountInString(body) > maxBodyRunes {
 		return Comment{}, apperr.BadRequest("进展正文不能超过 5000 字")
 	}
-	if len(attachmentIDs) > storage.MaxAttachments {
+	if len(request.AttachmentIDs) > storage.MaxAttachments {
 		return Comment{}, apperr.BadRequest("每条进展最多 4 张图片")
 	}
-	if body == "" && len(attachmentIDs) == 0 {
+	if body == "" && len(request.AttachmentIDs) == 0 {
 		return Comment{}, apperr.BadRequest("进展内容不能为空")
 	}
-	commentID, err := s.repo.Create(ctx, nodeID, session.Subject, body, attachmentIDs)
+	mentions, err := normalizeMentions(request.Body, body, request.Mentions)
+	if err != nil {
+		return Comment{}, err
+	}
+	request.Body = body
+	request.Mentions = mentions
+	recipients, err := s.mentionRecipients(ctx, session, request)
+	if err != nil {
+		return Comment{}, err
+	}
+	commentID, err := s.repo.Create(ctx, nodeID, session.Subject, request, recipients)
 	if err != nil {
 		return Comment{}, err
 	}
@@ -236,6 +246,7 @@ func (s *Service) assemble(ctx context.Context, session auth.Session, rows []Com
 			NodeID:      row.NodeID,
 			Author:      authors.For(row.Author),
 			Body:        row.Body,
+			Mentions:    row.Mentions,
 			CreatedAt:   row.CreatedAt,
 			Attachments: attachmentViews,
 			Reactions:   commentReactions,

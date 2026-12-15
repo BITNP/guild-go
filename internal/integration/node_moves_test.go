@@ -15,6 +15,7 @@ import (
 	authz "git.bitnp.net/BITNP/bitnp-authz"
 	"git.bitnp.net/BITNP/guild-go/internal/apperr"
 	"git.bitnp.net/BITNP/guild-go/internal/auth"
+	"git.bitnp.net/BITNP/guild-go/internal/comments"
 	"git.bitnp.net/BITNP/guild-go/internal/nodes"
 )
 
@@ -44,7 +45,7 @@ func TestMoveSubtreePreservesContentAndRecalculatesAccess(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	comment, err := f.comments.Create(ctx, f.bob, child.ID, "Keep comment", []int64{imageID})
+	comment, err := f.comments.Create(ctx, f.bob, child.ID, comments.CreateRequest{Body: "Keep comment", AttachmentIDs: []int64{imageID}})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -3,6 +3,7 @@ import { so1ve } from "@so1ve/eslint-config";
 export default so1ve(
   {
     ignores: ["third_party/**", "doc/API.md/*.json"],
+    test: false,
     typescript: true,
     vue: true,
   },

@@ -8,6 +8,7 @@ import (
 
 	"git.bitnp.net/BITNP/guild-go/internal/apperr"
 	"git.bitnp.net/BITNP/guild-go/internal/auth"
+	"git.bitnp.net/BITNP/guild-go/internal/comments"
 	"git.bitnp.net/BITNP/guild-go/internal/storage"
 )
 
@@ -41,20 +42,40 @@ func (s *Server) createComment(w http.ResponseWriter, r *http.Request, session a
 		writeError(w, r, err)
 		return
 	}
-	var request struct {
-		Body          string  `json:"body"`
-		AttachmentIDs []int64 `json:"attachmentIds"`
-	}
+	var request comments.CreateRequest
 	if err := decodeJSON(w, r, &request); err != nil {
 		writeError(w, r, err)
 		return
 	}
-	result, err := s.comments.Create(r.Context(), session, nodeID, request.Body, request.AttachmentIDs)
+	if request.NotifyQQ && (s.internalToken == "" || s.internalAuthz == nil || s.internalFeed == nil) {
+		writeError(w, r, apperr.New(http.StatusServiceUnavailable, "QQ_NOTIFICATIONS_UNAVAILABLE", "QQ 通知未启用，可取消勾选后发布"))
+		return
+	}
+	result, err := s.comments.Create(r.Context(), session, nodeID, request)
 	if err != nil {
 		writeError(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusCreated, result)
+}
+
+func (s *Server) commentMentionContext(w http.ResponseWriter, r *http.Request, session auth.Session) {
+	nodeID, err := parseID(r, "id")
+	if err != nil {
+		writeError(w, r, err)
+		return
+	}
+	commentID, err := parseID(r, "commentId")
+	if err != nil {
+		writeError(w, r, err)
+		return
+	}
+	result, err := s.comments.GetMentionContext(r.Context(), session, nodeID, commentID)
+	if err != nil {
+		writeError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, result)
 }
 
 func (s *Server) deleteComment(w http.ResponseWriter, r *http.Request, session auth.Session) {

@@ -55,13 +55,13 @@ func (r *Repository) progress(ctx context.Context, nodeID int64, before *Progres
 		beforeTime, beforeKind, beforeID = &before.CreatedAt, before.Kind, before.ID
 	}
 	rows, err := r.pool.Query(ctx, `
-		SELECT kind, id, node_id, author_subject, body, old_description, new_description, created_at
+		SELECT kind, id, node_id, author_subject, body, mentions, old_description, new_description, created_at
 		FROM (
-			SELECT 'comment'::text AS kind, id, node_id, author_subject, body,
+			SELECT 'comment'::text AS kind, id, node_id, author_subject, body, mentions,
 			       ''::text AS old_description, ''::text AS new_description, created_at
 			FROM comments WHERE node_id=$1
 			UNION ALL
-			SELECT 'description_change', id, node_id, author_subject, '', old_description, new_description, created_at
+			SELECT 'description_change', id, node_id, author_subject, '', '[]'::jsonb, old_description, new_description, created_at
 			FROM node_description_changes WHERE node_id=$1
 		) AS progress
 		WHERE $2::timestamptz IS NULL OR (created_at, kind, id) < ($2, $3::text, $4::bigint)
@@ -74,7 +74,7 @@ func (r *Repository) progress(ctx context.Context, nodeID int64, before *Progres
 	var result []progressRow
 	for rows.Next() {
 		var row progressRow
-		if err := rows.Scan(&row.Kind, &row.ID, &row.NodeID, &row.Author, &row.Body, &row.Before, &row.After, &row.CreatedAt); err != nil {
+		if err := rows.Scan(&row.Kind, &row.ID, &row.NodeID, &row.Author, &row.Body, &row.Mentions, &row.Before, &row.After, &row.CreatedAt); err != nil {
 			return nil, false, err
 		}
 		result = append(result, row)

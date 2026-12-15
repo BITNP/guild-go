@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { ImagePlus } from "@lucide/vue";
-import { NAlert, NButton, NCard, NInput, NText } from "naive-ui";
+import { NAlert, NButton, NCard, NCheckbox, NInput, NText } from "naive-ui";
 import { ref, useId } from "vue";
 
+import CommentMentionMenu from "@/components/CommentMentionMenu.vue";
 import ImageGallery from "@/components/ImageGallery.vue";
 import ImageUploadPreview from "@/components/ImageUploadPreview.vue";
 import { useCommentComposer } from "@/composables/useCommentComposer";
@@ -18,6 +19,9 @@ const fileInput = ref<HTMLInputElement | null>(null);
 const hintId = useId();
 const {
   body,
+  mention,
+  canNotify,
+  notificationRegistered,
   submitting,
   error,
   dragging,
@@ -36,9 +40,18 @@ const {
   emptyMessage: "请输入进展或添加图片",
   onCreated: (comment) => emit("created", comment),
 });
+const { notifyQQ, query, choices, active, loading, failed, menuId } = mention;
 
 function shortcut(event: KeyboardEvent) {
-  if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
+  if (mention.handleKey(event)) {
+    return;
+  }
+  if (
+    !event.isComposing &&
+    event.keyCode !== 229 &&
+    (event.ctrlKey || event.metaKey) &&
+    event.key === "Enter"
+  ) {
     event.preventDefault();
     void submit();
   }
@@ -55,20 +68,36 @@ function shortcut(event: KeyboardEvent) {
   >
     <NCard size="small">
       <form @submit.prevent="submit">
-        <NInput
-          v-model:value="body"
-          :autosize="{ minRows: 2, maxRows: 10 }"
-          :disabled="submitting"
-          :input-props="{
-            'aria-label': '发布进展',
-            'aria-describedby': hintId,
-            'onPaste': pasteImages,
-          }"
-          :maxlength="5000"
-          placeholder="写下进展或问题…"
-          type="textarea"
-          @keydown="shortcut"
-        />
+        <div class="mention-field">
+          <NInput
+            :autosize="{ minRows: 2, maxRows: 10 }"
+            :disabled="submitting"
+            :input-props="{
+              ...mention.inputHandlers,
+              'aria-label': '发布进展',
+              'aria-describedby': hintId,
+              'aria-autocomplete': 'list',
+              'aria-controls': query ? menuId : undefined,
+              'aria-activedescendant':
+                choices.length > 0 ? `${menuId}-${active}` : undefined,
+              'onPaste': pasteImages,
+            }"
+            :maxlength="5000"
+            placeholder="写下进展或问题，输入 @ 提及成员…"
+            type="textarea"
+            :value="body"
+            @keydown="shortcut"
+          />
+          <CommentMentionMenu
+            v-if="query"
+            :id="menuId"
+            :active
+            :choices
+            :failed
+            :loading
+            @pick="mention.pick"
+          />
+        </div>
         <ImageGallery>
           <div v-if="images.length > 0" class="image-previews">
             <ImageUploadPreview
@@ -98,6 +127,16 @@ function shortcut(event: KeyboardEvent) {
           <NText :id="hintId" class="composer-hint" depth="3">
             可粘贴或拖拽图片，最多 {{ COMMENT_IMAGE_LIMIT }} 张 · Ctrl / ⌘ +
             Enter 发布
+          </NText>
+          <NCheckbox
+            v-if="canNotify"
+            v-model:checked="notifyQQ"
+            :disabled="submitting"
+          >
+            同时 QQ 通知所提及的成员
+          </NCheckbox>
+          <NText v-if="notificationRegistered" role="status" type="success">
+            QQ 通知已登记
           </NText>
           <NButton
             attr-type="submit"
@@ -131,6 +170,9 @@ function shortcut(event: KeyboardEvent) {
 
 <style scoped>
 .composer-shell {
+  position: relative;
+}
+.mention-field {
   position: relative;
 }
 .drop-hint {

@@ -94,6 +94,18 @@ func (s *Service) ResolveActorSession(ctx context.Context, subject string) (auth
 	return session, nil
 }
 
+// RequireAdmitted verifies current Keycloak admission without provisioning a user.
+func (s *Service) RequireAdmitted(ctx context.Context, subject string) error {
+	_, admitted, err := s.lookupKeycloakSession(ctx, subject)
+	if err != nil {
+		return err
+	}
+	if !admitted {
+		return apperr.Forbidden("所选成员已无法查看进展，不能发送 QQ 通知")
+	}
+	return nil
+}
+
 // EnsureSubjects verifies that each non-empty subject is either already known
 // locally or exists as an enabled, admitted Keycloak user, provisioning new rows.
 func (s *Service) EnsureSubjects(ctx context.Context, subjects []string) error {

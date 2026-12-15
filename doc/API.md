@@ -553,13 +553,16 @@ E_member(n) = 本节点及所有后代的直接成员（含负责人）∪ E_lea
 
 要求节点有效成员或系统管理员 + CSRF。JSON 请求体：
 
-| 字段            | 说明                                          |
-| --------------- | --------------------------------------------- |
-| `body`          | 纯文本，≤ 5000 字，可为空但必须至少有一张图片 |
-| `attachmentIds` | 0–4 个已上传图片 ID，按展示顺序排列           |
+| 字段            | 说明                                                                                                              |
+| --------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `body`          | 纯文本，≤ 5000 字，可为空但必须至少有一张图片                                                                     |
+| `attachmentIds` | 0–4 个已上传图片 ID，按展示顺序排列                                                                               |
+| `mentions`      | 可选，最多 20 个 `{ subject, start, end }`；范围指向选中的 `@显示名`，使用提交正文中的 Unicode 码点偏移，左闭右开 |
+| `notifyQQ`      | 可选，默认 `false`。为 `true` 时，为可查看的非本人提及对象登记 QQ 私聊，每人最多一条                              |
 
 图片必须由当前用户上传到当前节点，尚未用于其他评论，且上传未超过 24 小时。
 评论与图片关联在同一事务中完成；失败时保留已上传图片，重试发表无需再次上传。成功 201 + `Comment`。
+`Comment` 的 `mentions` 偏移以保存后的正文为准，无提及时返回 `[]`。正文里的普通 `@文字` 不会产生提及。通知事件与评论一同提交，201 表示登记成功，不表示已送达。
 
 ### `POST /api/nodes/{id}/comment-images`
 
@@ -628,10 +631,10 @@ thumbs_up, thumbs_down, laugh, hooray, confused, heart, rocket, eyes
 
 ### 鉴权头
 
-| 接口类别 | 请求头要求 |
-| --- | --- |
-| 代理操作接口 | 必填 `Authorization: Bearer <INTERNAL_API_TOKEN>` 与 `X-Act-As-Subject: <subject>`，同时需配置 `KEYCLOAK_ADMIN_*` |
-| 服务级事件与聚合接口 | 仅需 `Authorization: Bearer <INTERNAL_API_TOKEN>`（无需 `X-Act-As-Subject`） |
+| 接口类别             | 请求头要求                                                                                                        |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| 代理操作接口         | 必填 `Authorization: Bearer <INTERNAL_API_TOKEN>` 与 `X-Act-As-Subject: <subject>`，同时需配置 `KEYCLOAK_ADMIN_*` |
+| 服务级事件与聚合接口 | 仅需 `Authorization: Bearer <INTERNAL_API_TOKEN>`（无需 `X-Act-As-Subject`）                                      |
 
 代理操作接口由服务端通过 Keycloak Admin API 实时查询 `X-Act-As-Subject` 的启用状态与 `realm_access.roles`，按 `bitnp-authz` 计算权限并按节点权限模型校验；禁用或无 `permission-*` 准入角色时返回 `403`。
 
@@ -651,10 +654,12 @@ thumbs_up, thumbs_down, laugh, hooray, confused, heart, rocket, eyes
 
 请求体、响应体与权限规则同对应 `/api/*` 端点。
 
+`GET /api/internal/nodes/{id}/comments/{commentId}/mention` 专用于投递前复查，以收件人身份读取进展，返回 `{ nodeTitle, senderName }`。未获准入返回 `403`；进展已删除、节点不符或进展未提及该收件人时返回 `404 MENTION_SOURCE_NOT_FOUND`。
+
 ### 服务级事件与聚合端点
 
 - `GET /api/internal/events?after=0&limit=50`
-  按递增游标 `id > after` 拉取已提交领域事件（`node.created`、`node.updated`、`node.completed`、`node.reopened`、`node.moved`、`node.deleted`、`member.assigned`、`member.removed`、`comment.created`），返回 `{ items, hasMore, nextAfter, latestId, serverTime }`。
+  按递增游标 `id > after` 拉取已提交领域事件（`node.created`、`node.updated`、`node.completed`、`node.reopened`、`node.moved`、`node.deleted`、`member.assigned`、`member.removed`、`comment.created`、`mention.requested`），返回 `{ items, hasMore, nextAfter, latestId, serverTime }`。`mention.requested` 的 `payload` 仅含 `{ commentId, recipientSubject }`。
 - `GET /api/internal/events/stream?after=<cursor>`
   Server-Sent Events (`text/event-stream`) 实时推送已提交事件；支持 `after` 查询参数或 `Last-Event-ID` 请求头从断点续传（均省略时从当前最新游标 `latestId` 起推），无事件时每 20 秒发送 `: ping` 心跳。
 - `GET /api/internal/due-nodes`

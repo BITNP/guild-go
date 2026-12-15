@@ -41,6 +41,7 @@ type CommentRow struct {
 	NodeID    int64
 	Author    string
 	Body      string
+	Mentions  []Mention
 	CreatedAt time.Time
 }
 
@@ -54,7 +55,7 @@ type AttachmentRow struct {
 }
 
 // Create publishes a comment and claims its images in the requested order atomically.
-func (r *Repository) Create(ctx context.Context, nodeID int64, author, body string, attachmentIDs []int64) (int64, error) {
+func (r *Repository) Create(ctx context.Context, nodeID int64, author string, request CreateRequest, recipients []string) (int64, error) {
 	var (
 		id      int64
 		eventID int64
@@ -68,11 +69,11 @@ func (r *Repository) Create(ctx context.Context, nodeID int64, author, body stri
 			return err
 		}
 		if err := tx.QueryRow(ctx,
-			`INSERT INTO comments (node_id, author_subject, body) VALUES ($1,$2,$3) RETURNING id`,
-			nodeID, author, body).Scan(&id); err != nil {
+			`INSERT INTO comments (node_id, author_subject, body, mentions) VALUES ($1,$2,$3,$4) RETURNING id`,
+			nodeID, author, request.Body, request.Mentions).Scan(&id); err != nil {
 			return err
 		}
-		for position, attachmentID := range attachmentIDs {
+		for position, attachmentID := range request.AttachmentIDs {
 			tag, err := tx.Exec(ctx, `
 				UPDATE comment_attachments
 				SET comment_id=$1, position=$2, pending_node_id=NULL, uploader_subject=NULL
@@ -85,21 +86,32 @@ func (r *Repository) Create(ctx context.Context, nodeID int64, author, body stri
 				return apperr.BadRequest("图片不可用或已过期，请移除后重新添加")
 			}
 		}
-		evID, err := events.RecordTx(ctx, tx, events.Input{
+		var err error
+		eventID, err = events.RecordTx(ctx, tx, events.Input{
 			Kind:         events.KindCommentCreated,
 			NodeID:       &nodeID,
 			ActorSubject: author,
 			Payload: map[string]any{
 				"commentId":       id,
 				"nodeTitle":       nodeTitle,
-				"bodyPreview":     TextPreview(body, 200),
-				"attachmentCount": len(attachmentIDs),
+				"bodyPreview":     TextPreview(request.Body, 200),
+				"attachmentCount": len(request.AttachmentIDs),
 			},
 		})
 		if err != nil {
 			return err
 		}
-		eventID = evID
+		for _, recipient := range recipients {
+			eventID, err = events.RecordTx(ctx, tx, events.Input{
+				Kind:         events.KindMentionRequested,
+				NodeID:       &nodeID,
+				ActorSubject: author,
+				Payload:      map[string]any{"commentId": id, "recipientSubject": recipient},
+			})
+			if err != nil {
+				return err
+			}
+		}
 		return nil
 	})
 	if err != nil {
@@ -113,12 +125,22 @@ func (r *Repository) Create(ctx context.Context, nodeID int64, author, body stri
 func (r *Repository) Get(ctx context.Context, id int64) (CommentRow, error) {
 	var row CommentRow
 	err := r.pool.QueryRow(ctx,
-		`SELECT id, node_id, author_subject, body, created_at FROM comments WHERE id=$1`, id).
-		Scan(&row.ID, &row.NodeID, &row.Author, &row.Body, &row.CreatedAt)
+		`SELECT id, node_id, author_subject, body, mentions, created_at FROM comments WHERE id=$1`, id).
+		Scan(&row.ID, &row.NodeID, &row.Author, &row.Body, &row.Mentions, &row.CreatedAt)
 	if err == pgx.ErrNoRows {
 		return CommentRow{}, pgx.ErrNoRows
 	}
 	return row, err
+}
+
+func (r *Repository) mentionSource(ctx context.Context, nodeID, commentID int64, recipient string) (title string, author string, err error) {
+	err = r.pool.QueryRow(ctx, `
+		SELECT n.title, c.author_subject
+		FROM comments c JOIN nodes n ON n.id = c.node_id
+		WHERE c.node_id = $1 AND c.id = $2
+		  AND c.mentions @> jsonb_build_array(jsonb_build_object('subject', $3::text))`,
+		nodeID, commentID, recipient).Scan(&title, &author)
+	return
 }
 
 // Exists reports whether a comment exists.
@@ -131,7 +153,7 @@ func (r *Repository) Exists(ctx context.Context, id int64) (bool, error) {
 // List returns comments newest first.
 func (r *Repository) List(ctx context.Context, nodeID int64, before *int64, limit int) ([]CommentRow, bool, error) {
 	rows, err := r.pool.Query(ctx, `
-		SELECT id, node_id, author_subject, body, created_at
+		SELECT id, node_id, author_subject, body, mentions, created_at
 		FROM comments
 		WHERE node_id=$1 AND ($2::bigint IS NULL OR id < $2)
 		ORDER BY id DESC
@@ -141,7 +163,7 @@ func (r *Repository) List(ctx context.Context, nodeID int64, before *int64, limi
 	}
 	result, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (CommentRow, error) {
 		var item CommentRow
-		err := row.Scan(&item.ID, &item.NodeID, &item.Author, &item.Body, &item.CreatedAt)
+		err := row.Scan(&item.ID, &item.NodeID, &item.Author, &item.Body, &item.Mentions, &item.CreatedAt)
 		return item, err
 	})
 	if err != nil {

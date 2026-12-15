@@ -8,15 +8,16 @@ import (
 )
 
 const (
-	KindNodeCreated    = "node.created"
-	KindNodeUpdated    = "node.updated"
-	KindNodeCompleted  = "node.completed"
-	KindNodeReopened   = "node.reopened"
-	KindNodeMoved      = "node.moved"
-	KindNodeDeleted    = "node.deleted"
-	KindMemberAssigned = "member.assigned"
-	KindMemberRemoved  = "member.removed"
-	KindCommentCreated = "comment.created"
+	KindNodeCreated      = "node.created"
+	KindNodeUpdated      = "node.updated"
+	KindNodeCompleted    = "node.completed"
+	KindNodeReopened     = "node.reopened"
+	KindNodeMoved        = "node.moved"
+	KindNodeDeleted      = "node.deleted"
+	KindMemberAssigned   = "member.assigned"
+	KindMemberRemoved    = "member.removed"
+	KindCommentCreated   = "comment.created"
+	KindMentionRequested = "mention.requested"
 )
 
 // Event is a committed domain event stored in PostgreSQL.

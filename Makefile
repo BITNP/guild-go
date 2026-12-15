@@ -12,6 +12,7 @@ build:
 
 test:
 	go test ./...
+	pnpm -C web test
 	pnpm build
 
 check:

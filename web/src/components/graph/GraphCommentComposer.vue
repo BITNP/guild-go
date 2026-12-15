@@ -2,6 +2,7 @@
 import { ImagePlus, Loader2, RotateCcw, Send, X } from "@lucide/vue";
 import { ref, useId } from "vue";
 
+import CommentMentionMenu from "@/components/CommentMentionMenu.vue";
 import { useCommentComposer } from "@/composables/useCommentComposer";
 import {
   COMMENT_IMAGE_ACCEPT,
@@ -20,6 +21,9 @@ const textarea = ref<HTMLTextAreaElement | null>(null);
 const bodyId = useId();
 const {
   body,
+  mention,
+  canNotify,
+  notificationRegistered,
   submitting,
   error,
   dragging,
@@ -39,8 +43,12 @@ const {
   submitErrorFallback: "进展发送失败，请重试",
   onCreated: (comment) => emit("created", comment),
 });
+const { notifyQQ, query, choices, active, loading, failed, menuId } = mention;
 
 function shortcut(event: KeyboardEvent) {
+  if (mention.handleKey(event)) {
+    return;
+  }
   if (
     event.key !== "Enter" ||
     (!event.ctrlKey && !event.metaKey) ||
@@ -59,7 +67,7 @@ function focusComposer(event: PointerEvent) {
   if (target instanceof HTMLTextAreaElement) {
     return;
   }
-  if (target instanceof Element && target.closest("button, input")) {
+  if (target instanceof Element && target.closest("button, input, label")) {
     return;
   }
   event.preventDefault();
@@ -83,19 +91,34 @@ function focusComposer(event: PointerEvent) {
     @pointerup.stop
   >
     <textarea
-      v-model="body"
       ref="textarea"
       :id="bodyId"
+      v-bind="mention.inputHandlers"
+      :aria-activedescendant="
+        choices.length > 0 ? `${menuId}-${active}` : undefined
+      "
+      aria-autocomplete="list"
+      :aria-controls="query ? menuId : undefined"
       :aria-invalid="!!error"
       aria-label="请输入进展"
       class="composer-input"
       :class="{ 'has-images': images.length > 0 }"
       :disabled="submitting"
       maxlength="5000"
-      placeholder="输入进展，可粘贴或拖拽图片（Ctrl / ⌘ + Enter 发布）"
-      rows="2"
+      placeholder="输入进展，可用 @ 提及成员（Ctrl / ⌘ + Enter 发布）"
+      :value="body"
       @keydown="shortcut"
       @paste="pasteImages"
+    />
+    <CommentMentionMenu
+      v-if="query"
+      :id="menuId"
+      :active
+      :choices
+      class="composer-mentions"
+      :failed
+      :loading
+      @pick="mention.pick"
     />
 
     <div v-if="images.length > 0" aria-live="polite" class="composer-images">
@@ -144,6 +167,13 @@ function focusComposer(event: PointerEvent) {
         <ImagePlus aria-hidden="true" :size="20" />
         <span>添加图片 {{ images.length }}/{{ COMMENT_IMAGE_LIMIT }}</span>
       </button>
+      <label v-if="canNotify" class="composer-notify">
+        <input v-model="notifyQQ" :disabled="submitting" type="checkbox" />
+        同时 QQ 通知所提及的成员
+      </label>
+      <span v-if="notificationRegistered" class="composer-notify" role="status">
+        QQ 通知已登记
+      </span>
       <button
         :aria-label="
           submitting ? '正在发送进展' : pending ? '正在上传图片' : '发布进展'
@@ -248,6 +278,15 @@ function focusComposer(event: PointerEvent) {
 .composer-input:disabled {
   cursor: wait;
   opacity: 0.7;
+}
+.composer-mentions {
+  top: 63px;
+  left: 34px;
+  max-height: 132px;
+}
+.composer-notify {
+  margin-right: auto;
+  font-size: 17px;
 }
 
 .composer-images {

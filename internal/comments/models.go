@@ -22,12 +22,34 @@ type Attachment struct {
 	SizeBytes   int64  `json:"sizeBytes"`
 }
 
+// Mention points to a selected user in the plain-text body. Start and End are
+// Unicode code point offsets, with End exclusive.
+type Mention struct {
+	Subject string `json:"subject"`
+	Start   int    `json:"start"`
+	End     int    `json:"end"`
+}
+
+type CreateRequest struct {
+	Body          string    `json:"body"`
+	AttachmentIDs []int64   `json:"attachmentIds"`
+	Mentions      []Mention `json:"mentions"`
+	NotifyQQ      bool      `json:"notifyQQ"`
+}
+
+// MentionContext is the minimal live comment view needed for a notification.
+type MentionContext struct {
+	NodeTitle  string `json:"nodeTitle"`
+	SenderName string `json:"senderName"`
+}
+
 // Comment is a full comment view.
 type Comment struct {
 	ID          int64         `json:"id"`
 	NodeID      int64         `json:"nodeId"`
 	Author      users.Summary `json:"author"`
 	Body        string        `json:"body"`
+	Mentions    []Mention     `json:"mentions"`
 	CreatedAt   time.Time     `json:"createdAt"`
 	Attachments []Attachment  `json:"attachments"`
 	Reactions   []Reaction    `json:"reactions"`

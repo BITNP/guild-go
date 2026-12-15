@@ -98,11 +98,11 @@ func TestReactionUsers(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	comment, err := f.comments.Create(ctx, f.admin, root.ID, "First", nil)
+	comment, err := f.comments.Create(ctx, f.admin, root.ID, comments.CreateRequest{Body: "First"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	other, err := f.comments.Create(ctx, f.admin, root.ID, "Second", nil)
+	other, err := f.comments.Create(ctx, f.admin, root.ID, comments.CreateRequest{Body: "Second"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -216,19 +216,19 @@ func TestTreePermissionsCommentsAndAttachments(t *testing.T) {
 	if childAsBob.Permissions.CanComment {
 		t.Fatal("root ordinary member must not comment on a child")
 	}
-	if _, err := f.comments.Create(ctx, f.bob, child.ID, "nope", nil); apperr.From(err).Status != 403 {
+	if _, err := f.comments.Create(ctx, f.bob, child.ID, comments.CreateRequest{Body: "nope"}); apperr.From(err).Status != 403 {
 		t.Fatalf("bob child comment status = %d, want 403", apperr.From(err).Status)
 	}
 
 	// A child member is an effective member of every ancestor.
-	if _, err := f.comments.Create(ctx, f.dave, root.ID, "hello root", nil); err != nil {
+	if _, err := f.comments.Create(ctx, f.dave, root.ID, comments.CreateRequest{Body: "hello root"}); err != nil {
 		t.Fatalf("child member should comment on root: %v", err)
 	}
 	// The system administrator may comment without being a member.
-	if _, err := f.comments.Create(ctx, f.admin, child.ID, "admin note", nil); err != nil {
+	if _, err := f.comments.Create(ctx, f.admin, child.ID, comments.CreateRequest{Body: "admin note"}); err != nil {
 		t.Fatalf("system admin comment: %v", err)
 	}
-	rootComment, err := f.comments.Create(ctx, f.bob, root.ID, "root discussion", nil)
+	rootComment, err := f.comments.Create(ctx, f.bob, root.ID, comments.CreateRequest{Body: "root discussion"})
 	if err != nil {
 		t.Fatalf("root member comment: %v", err)
 	}
@@ -320,7 +320,7 @@ func TestTreePermissionsCommentsAndAttachments(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	withImage, err := f.comments.Create(ctx, f.alice, child.ID, "see image", []int64{imageID})
+	withImage, err := f.comments.Create(ctx, f.alice, child.ID, comments.CreateRequest{Body: "see image", AttachmentIDs: []int64{imageID}})
 	if err != nil {
 		t.Fatal(err)
 	}
